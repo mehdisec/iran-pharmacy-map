@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>نقشه جامع داروخانه‌های ایران</title>
+  <link rel="icon" href="data:," />
+
+  <!-- Vazirmatn Persian Font -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+
+  <!-- Leaflet & MarkerCluster CSS -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css" />
+  <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css" />
+
+  <!-- MapLibre GL CSS (for Persian vector base map) -->
+  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.css" />
+
+  <!-- App CSS -->
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body>
+  <div id="pharmacy-app" class="pm-app">
+    <!-- Map Container -->
+    <div id="pm-map" class="pm-map" aria-label="نقشه داروخانه‌های ایران"></div>
+
+    <!-- Top Floating Search & Filters (Mobile + Desktop) -->
+    <aside id="pm-sidebar" class="pm-sidebar" aria-label="جستجو و لیست داروخانه‌ها">
+      <div class="pm-sidebar-header">
+        <div class="pm-brand">
+          <div class="pm-brand-icon" aria-hidden="true">✚</div>
+          <div>
+            <h1 class="pm-title">داروخانه‌ یاب ایران</h1>
+            <p id="pm-subtitle" class="pm-subtitle">در حال بارگذاری اطلاعات...</p>
+          </div>
+          <button id="pm-settings-btn" class="pm-icon-btn" type="button" title="تنظیمات نقشه و API" aria-label="تنظیمات">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+          <button id="pm-sheet-toggle" class="pm-sheet-toggle" type="button" aria-label="باز و بسته کردن لیست">
+            <span class="pm-chevron"></span>
+          </button>
+        </div>
+
+        <!-- Search Input -->
+        <div class="pm-search-box">
+          <svg class="pm-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <path d="m21 21-4.3-4.3"></path>
+          </svg>
+          <input
+            id="pm-search-input"
+            type="search"
+            placeholder="جستجوی نام داروخانه، شهر یا خیابان..."
+            autocomplete="off"
+          />
+          <button id="pm-search-clear" class="pm-clear-btn hidden" type="button" aria-label="پاک کردن جستجو">×</button>
+        </div>
+
+        <!-- Province Select + Filter Chips -->
+        <div class="pm-controls-row">
+          <select id="pm-province-select" class="pm-select" aria-label="انتخاب استان">
+            <option value="">همه استان‌ها (کل ایران)</option>
+          </select>
+        </div>
+
+        <div class="pm-chips" role="group" aria-label="فیلترهای سریع">
+          <button class="pm-chip active" data-filter="all" type="button">همه</button>
+          <button class="pm-chip" data-filter="24_7" type="button">
+            <span class="pm-dot pm-dot-24"></span>شبانه‌روزی
+          </button>
+          <button class="pm-chip" data-filter="hospital" type="button">
+            <span class="pm-dot pm-dot-hosp"></span>بیمارستانی
+          </button>
+          <button class="pm-chip" data-filter="phone" type="button">دارای تلفن</button>
+          <button class="pm-chip" data-filter="wheelchair" type="button">مناسب ویلچر</button>
+        </div>
+      </div>
+
+      <!-- List / Detail View -->
+      <div id="pm-list-header" class="pm-list-header">
+        <span id="pm-visible-count">۰ داروخانه در این محدوده</span>
+        <div class="pm-list-actions">
+          <button id="pm-export-csv-btn" class="pm-text-btn" type="button" title="دانلود خروجی CSV لیست فیلترشده">دانلود CSV</button>
+          <button id="pm-nearby-btn" class="pm-text-btn" type="button">اطراف من</button>
+        </div>
+      </div>
+
+      <div id="pm-list" class="pm-list" role="list"></div>
+
+      <!-- Selected Pharmacy Detail Drawer (inside sidebar/sheet) -->
+      <div id="pm-detail" class="pm-detail hidden" aria-live="polite"></div>
+    </aside>
+
+    <!-- Floating Map Action Buttons -->
+    <div class="pm-fab-group">
+      <div class="pm-layer-wrap">
+        <button id="pm-layers-btn" class="pm-fab pm-fab-secondary" type="button" title="تغییر ظاهر نقشه" aria-label="تغییر ظاهر نقشه">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+            <polyline points="2 17 12 22 22 17"></polyline>
+            <polyline points="2 12 12 17 22 12"></polyline>
+          </svg>
+        </button>
+        <div id="pm-layers-menu" class="pm-layers-menu hidden" role="menu">
+          <div class="pm-layers-title">انتخاب نقشه پایه</div>
+          <button class="pm-layer-opt active" data-layer="ofm_liberty" type="button">نقشه فارسی (پیش‌فرض)</button>
+          <button class="pm-layer-opt" data-layer="ofm_positron" type="button">مینیمال روشن</button>
+          <button class="pm-layer-opt" data-layer="osm_standard" type="button">استاندارد (OSM)</button>
+          <button class="pm-layer-opt" data-layer="esri_satellite" type="button">نمای ماهواره‌ای</button>
+          <div class="pm-layers-divider"></div>
+          <button class="pm-layer-opt" data-layer="neshan" type="button">نشان (نیازمند API Key)</button>
+          <button class="pm-layer-opt" data-layer="balad" type="button">بلد (نیازمند API Key)</button>
+        </div>
+      </div>
+
+      <button id="pm-locate-btn" class="pm-fab" type="button" title="موقعیت مکانی من" aria-label="نمایش داروخانه‌های اطراف من">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M12 2v3m0 14v3M2 12h3m14 0h3"></path>
+          <circle cx="12" cy="12" r="7" stroke-opacity="0.35"></circle>
+        </svg>
+      </button>
+      <button id="pm-fit-iran-btn" class="pm-fab pm-fab-secondary" type="button" title="نمای کل ایران" aria-label="نمایش نقشه کل ایران">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+        </svg>
+      </button>
+    </div>
+
+    <!-- Legend Pill -->
+    <div class="pm-legend" aria-hidden="true">
+      <span><i class="pm-dot pm-dot-reg"></i>روزانه</span>
+      <span><i class="pm-dot pm-dot-24"></i>شبانه‌روزی</span>
+      <span><i class="pm-dot pm-dot-hosp"></i>بیمارستانی</span>
+    </div>
+
+    <!-- Status Toast -->
+    <div id="pm-toast" class="pm-toast hidden" role="status"></div>
+
+    <!-- Settings Modal -->
+    <div id="pm-settings-modal" class="pm-modal hidden" role="dialog" aria-modal="true" aria-labelledby="pm-settings-title">
+      <div class="pm-modal-backdrop" id="pm-settings-backdrop"></div>
+      <div class="pm-modal-card">
+        <div class="pm-modal-header">
+          <h2 id="pm-settings-title" class="pm-modal-title">تنظیمات نقشه و API</h2>
+          <button id="pm-settings-close" class="pm-icon-btn" type="button" aria-label="بستن">×</button>
+        </div>
+        <div class="pm-modal-body">
+          <p class="pm-modal-desc">
+            نقشه‌های فارسی و ماهواره‌ای کاملاً رایگان و بدون نیاز به کلید هستند. در صورت تمایل به استفاده از نقشه <strong>نشان</strong> یا <strong>بلد</strong>، کلید API خود را وارد کنید (در مرورگر ذخیره می‌شود).
+          </p>
+          <label class="pm-field">
+            <span>کلید API نشان (Neshan Web Key)</span>
+            <input id="pm-neshan-key" type="text" dir="ltr" placeholder="web.xxxxxxxxxxxxxxxx" autocomplete="off" />
+          </label>
+          <label class="pm-field">
+            <span>کلید API بلد (Balad Public Key)</span>
+            <input id="pm-balad-key" type="text" dir="ltr" placeholder="xxxxxxxxxxxxxxxxxxxx" autocomplete="off" />
+          </label>
+
+          <hr class="pm-modal-divider" />
+
+          <div class="pm-import-section">
+            <div class="pm-import-header">
+              <strong>ایمپورت دیتای جدید (فایل CSV)</strong>
+              <button id="pm-csv-sample-btn" class="pm-text-btn" type="button">دانلود فایل نمونه CSV</button>
+            </div>
+            <p class="pm-modal-desc">
+              فایل باید با فرمت <strong>CSV (کدگذاری UTF-8)</strong> باشد. ستون‌های الزامی:
+              <code dir="ltr">name, lat, lng</code><br />
+              ستون‌های اختیاری:
+              <code dir="ltr">province, city, address, phone, website, opening_hours, is_24_7, type, operator</code>
+            </p>
+            <pre class="pm-csv-example" dir="ltr">name,lat,lng,province,city,address,phone,website,is_24_7,type
+داروخانه نمونه,35.6892,51.3890,تهران,تهران,خیابان انقلاب,02166000000,https://example.ir,true,24_7</pre>
+            <div class="pm-import-actions">
+              <input id="pm-csv-file" type="file" accept=".csv,text/csv" class="pm-file-input" />
+              <button id="pm-csv-clear-btn" class="pm-btn-ghost pm-btn-sm" type="button">حذف داده‌های ایمپورت‌شده</button>
+            </div>
+            <div id="pm-import-status" class="pm-import-status"></div>
+          </div>
+        </div>
+        <div class="pm-modal-footer">
+          <button id="pm-settings-save" class="pm-btn-primary" type="button">ذخیره تنظیمات</button>
+          <button id="pm-settings-clear" class="pm-btn-ghost" type="button">پاک کردن کلیدها</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Libraries -->
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+  <script src="https://unpkg.com/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
+  <script src="https://unpkg.com/@maplibre/maplibre-gl-leaflet@0.0.22/leaflet-maplibre-gl.js"></script>
+
+  <!-- App Script -->
+  <script src="./js/app.js"></script>
+</body>
+</html>
